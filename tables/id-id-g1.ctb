@@ -1,0 +1,51 @@
+# liblouis: Indonesian Braille Code (Grade 1)
+#
+#-display-name: Indonesian braille (Grade 1)
+#-index-name: Indonesian, uncontracted
+#
+#+language:id
+#+type:literary
+#+contraction:no
+#+grade:1
+#+dots:6
+#+direction:forward
+#
+# Uncontracted companion to id-id-g2.ctb: same punctuation and letter
+# base (both delegate the alphabet to en-ueb-g1.ctb, since Indonesian
+# uses the same Latin letters as English braille), minus every
+# word/part-word contraction rule from Table 4.x.
+# Based on Tunanetra KK C_Yekti 16April2016.pdf, Table 3.4 only.
+
+# ==========================================
+# PUNCTUATION (Tanda Baca)
+# Table 3.4 (placed before en-ueb-g1.ctb so first-match Liblouis rules win)
+# ==========================================
+
+always . 256
+punctuation , 2
+punctuation ; 23
+punctuation : 25
+punctuation ? 236
+punctuation ! 235
+punctuation " 236
+punctuation " 356
+punctuation ( 2356
+prepunc ( 2356
+punctuation ) 2356
+postpunc ) 2356
+hyphen - 36
+punctuation / 34
+punctuation ' 3
+always … 3-3-3
+
+include en-ueb-g1.ctb
+
+# Number sign
+numsign 3456
+
+# ==========================================
+# NUMBERS (Angka)
+# Table 3.5 & 3.6
+# ==========================================
+
+include digits6Dots.uti
