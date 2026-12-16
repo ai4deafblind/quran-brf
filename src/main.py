@@ -61,8 +61,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--waqf-mode",
         choices=VALID_WAQF_MODES,
-        default="inline",
-        help="Quranic waqf/sajdah handling: inline readable markers (default) or strip.",
+        default="lpmq",
+        help="Quranic waqf/sajdah handling: lpmq single-cell symbols (default), inline readable markers, or strip.",
+    )
+    parser.add_argument(
+        "--lpmq-contractive-mad",
+        action="store_true",
+        default=False,
+        help="Omit short vowels (fathah/kasrah/dammah) before matching mad letters per LPMQ Mushaf Braille convention.",
     )
     parser.add_argument(
         "--width",
@@ -125,7 +131,10 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("--out can only be used with --surah or --juz")
             juz_numbers = list(range(1, 31))
 
-        converter = BrailleConverter(waqf_mode=args.waqf_mode)
+        converter = BrailleConverter(
+            waqf_mode=args.waqf_mode,
+            lpmq_contractive_mad=args.lpmq_contractive_mad,
+        )
         for juz_num in juz_numbers:
             slices = extract_juz_slices(
                 juz_num,
@@ -154,7 +163,10 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--out can only be used with --surah or --juz")
         surah_numbers = list(range(1, 115))
 
-    converter = BrailleConverter(waqf_mode=args.waqf_mode)
+    converter = BrailleConverter(
+        waqf_mode=args.waqf_mode,
+        lpmq_contractive_mad=args.lpmq_contractive_mad,
+    )
     for number in surah_numbers:
         surah = fetch_surah(
             number,

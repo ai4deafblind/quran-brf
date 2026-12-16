@@ -37,11 +37,17 @@ def test_arabic_and_indonesian_translations_non_empty_and_clean(
 
 def test_normalize_arabic_strips_uthmani_marks() -> None:
     sample = "صِرَاطَ الَّذِيْنَ اَنْعَمْتَ عَلَيْهِمْ ەۙ غَيْرِ الْمَغْضُوْبِ عَلَيْهِمْ وَلَا الضَّاۤلِّيْنَ ࣖ"
-    normalized = normalize_arabic_for_braille(sample)
+    normalized_strip = normalize_arabic_for_braille(sample, waqf_mode="strip")
     for forbidden in ("\u06D5", "\u06D9", "\u06E4", "\u08D6"):
-        assert forbidden not in normalized
-    assert "\u0670" not in normalize_arabic_for_braille("الرَّحْمٰنِ")
-    assert "ا" in normalize_arabic_for_braille("الرَّحْمٰنِ")
+        assert forbidden not in normalized_strip
+    assert "\u0670" not in normalize_arabic_for_braille("الرَّحْمٰنِ", waqf_mode="strip")
+    assert "ا" in normalize_arabic_for_braille("الرَّحْمٰنِ", waqf_mode="strip")
+
+    normalized_lpmq = normalize_arabic_for_braille(sample, waqf_mode="lpmq")
+    for forbidden in ("\u06D5", "\u06E4", "\u08D6"):
+        assert forbidden not in normalized_lpmq
+    assert "\u06D9" in normalized_lpmq
+    assert "\u0670" in normalize_arabic_for_braille("الرَّحْمٰنِ", waqf_mode="lpmq")
 
 
 def test_wrap_brf_line_word_aware_and_hard_splits_long_tokens() -> None:
@@ -287,3 +293,99 @@ def test_cli_waqf_mode_inline_vs_strip(tmp_path: Path) -> None:
     assert not HEX_ESCAPE_RE.search(strip_text)
     assert inline_text != strip_text
     assert len(inline_text) > len(strip_text)
+
+
+@pytest.mark.parametrize(
+    ("mark", "expected_brf"),
+    [
+        ("\u06d8", "M"),
+        ("\u06d7", ")"),
+        ("\u06da", "J"),
+        ("\u06d6", "&"),
+        ("\u06d9", "V"),
+        ("\u06db", "33"),
+        ("\u06e9", "_S"),
+    ],
+)
+def test_lpmq_waqf_marks_exact_brf_cells(
+    converter: BrailleConverter,
+    mark: str,
+    expected_brf: str,
+) -> None:
+    assert converter.waqf_mode == "lpmq"
+    assert converter.translate_arabic(mark) == expected_brf
+    assert converter.translate_arabic_batch([mark]) == [expected_brf]
+
+
+def test_lpmq_contractive_mad() -> None:
+    default_conv = BrailleConverter(waqf_mode="lpmq", lpmq_contractive_mad=False)
+    contractive_conv = BrailleConverter(waqf_mode="lpmq", lpmq_contractive_mad=True)
+
+    assert default_conv.translate_arabic("يَتُوْبُ") == "I1TUW3BU"
+    assert contractive_conv.translate_arabic("يَتُوْبُ") == "I1TWBU"
+    assert contractive_conv.translate_arabic("قَالَ") == "QAL1"
+    assert contractive_conv.translate_arabic("قِيْلَ") == "QIL1"
+    assert contractive_conv.translate_arabic_batch(["يَتُوْبُ"]) == ["I1TWBU"]
+
+
+def test_lpmq_mode_clean_ascii_across_surahs(converter: BrailleConverter) -> None:
+    surah_1 = fetch_surah(1, cache_dir=Path("data/raw"))
+    surah_2 = fetch_surah(2, cache_dir=Path("data/raw"))
+    surah_107 = fetch_surah(107, cache_dir=Path("data/raw"))
+
+    verses = surah_1.verses + surah_2.verses[:5] + surah_107.verses
+    for verse in verses:
+        brf = converter.translate_arabic(verse.ar)
+        assert brf.strip()
+        assert not HEX_ESCAPE_RE.search(brf), f"Hex escape leaked: {brf}"
+        for ch in brf:
+            assert 0x20 <= ord(ch) <= 0x5F, f"Invalid BRF byte {ch!r} (U+{ord(ch):04X})"
+
+    validate_brf(format_surah(surah_1, converter, mode="bilingual", width=20), width=20)
+    validate_brf(format_surah(surah_107, converter, mode="bilingual", width=20), width=20)
+
+
+def test_cli_lpmq_contractive_mad_flag(tmp_path: Path) -> None:
+    out_default = tmp_path / "001_default.brf"
+    out_contractive = tmp_path / "001_contractive.brf"
+
+    assert (
+        main(
+            [
+                "--surah",
+                "1",
+                "--mode",
+                "ar",
+                "--out",
+                str(out_default),
+                "--cache-dir",
+                "data/raw",
+                "--offline-sample",
+            ]
+        )
+        == 0
+    )
+    assert (
+        main(
+            [
+                "--surah",
+                "1",
+                "--mode",
+                "ar",
+                "--lpmq-contractive-mad",
+                "--out",
+                str(out_contractive),
+                "--cache-dir",
+                "data/raw",
+                "--offline-sample",
+            ]
+        )
+        == 0
+    )
+
+    default_text = out_default.read_bytes().decode("ascii")
+    contractive_text = out_contractive.read_bytes().decode("ascii")
+    validate_brf(default_text, width=20)
+    validate_brf(contractive_text, width=20)
+    assert default_text != contractive_text
+    assert len(contractive_text) < len(default_text)

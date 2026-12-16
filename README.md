@@ -18,7 +18,8 @@ quran-brf/
 │   ├── juz.py             # Madinah/Kemenag 30-Juz boundaries & slice extractor
 │   └── main.py            # CLI entrypoint
 ├── tables/
-│   └── id-id-g1.ctb       # Indonesian Grade 1 Liblouis table (from braillify-core)
+│   ├── id-id-g1.ctb       # Indonesian Grade 1 Liblouis table (from braillify-core)
+│   └── quran-id-lpmq.utb  # LPMQ Mushaf Standar Braille Indonesia table (extends ar-ar-g1.utb)
 ├── tests/
 │   └── test_converter.py  # Pytest unit & integration tests
 └── requirements.txt
@@ -105,26 +106,29 @@ python -m src.main --surah 1 --mode ar --out output/sample/001_al_fatihah_ar.brf
 python -m src.main --surah 1 --mode id --out output/sample/001_al_fatihah_id.brf
 ```
 
-### Waqf & Sajdah Marks (`--waqf-mode {inline,strip}`)
+### Waqf & Sajdah Marks (`--waqf-mode {lpmq,inline,strip}`) & `--lpmq-contractive-mad`
 
-By default (`--waqf-mode inline`), Quranic waqf and sajdah marks are expanded into readable inline Arabic Braille markers before Uthmani cleanup so Orbit Reader 20 readers do not lose pause/sajdah cues. Pass `--waqf-mode strip` to omit them:
+By default (`--waqf-mode lpmq`), Quranic waqf and sajdah marks are translated via `tables/quran-id-lpmq.utb` into dedicated LPMQ single-cell Hijaiyah-based Braille symbols (spaced around adjacent words so Orbit Reader 20 readers get clean, compact pause/sajdah cues). You can also pass `--waqf-mode inline` for expanded Arabic parenthetical markers or `--waqf-mode strip` to omit them:
 
 ```bash
-python -m src.main --surah 107 --mode bilingual --width 20 --waqf-mode inline --out output/sample/107_al_ma_un.brf
+python -m src.main --surah 107 --mode bilingual --width 20 --waqf-mode lpmq --out output/sample/107_al_ma_un.brf
+python -m src.main --surah 107 --mode bilingual --width 20 --waqf-mode inline --out output/sample/107_al_ma_un_inline.brf
 python -m src.main --surah 107 --mode bilingual --width 20 --waqf-mode strip --out output/sample/107_al_ma_un_strip.brf
 ```
 
-| Unicode | Mark | Inline Expansion |
-| :--- | :--- | :--- |
-| `U+06D6` | Waqf Shala (`ۖ`) | `(صلى)` |
-| `U+06D7` | Waqf Qala (`ۗ`) | `(قلى)` |
-| `U+06D8` | Waqf Lazim (`ۘ`) | `(م)` |
-| `U+06D9` | Waqf La (`ۙ`) | `(لا)` |
-| `U+06DA` | Waqf Jaiz (`ۚ`) | `(ج)` |
-| `U+06DB` | Waqf Mu'anaqah (`ۛ`) | `(معانقة)` |
-| `U+06E9` | Sajdah (`۩`) | `(سجدة)` |
+Optional `--lpmq-contractive-mad` (default `False`) applies the LPMQ contractive mad rule before Liblouis translation, omitting short vowels (`fathah`/`kasrah`/`dammah`) before matching mad letters (`ا`/`ى`, `يْ`, `وْ`).
 
-Note: Full LPMQ-standard custom Liblouis table support for dedicated single-cell waqf/tajwid symbols is planned for the next phase.
+| Unicode | Mark | LPMQ BRF | Inline Expansion |
+| :--- | :--- | :--- | :--- |
+| `U+06D6` | Waqf Shala (`ۖ`) | `&` (dots 12346) | `(صلى)` |
+| `U+06D7` | Waqf Qala (`ۗ`) | `)` (dots 23456) | `(قلى)` |
+| `U+06D8` | Waqf Lazim (`ۘ`) | `M` (dots 134) | `(م)` |
+| `U+06D9` | Waqf La (`ۙ`) | `V` (dots 1236) | `(لا)` |
+| `U+06DA` | Waqf Jaiz (`ۚ`) | `J` (dots 245) | `(ج)` |
+| `U+06DB` | Waqf Mu'anaqah (`ۛ`) | `33` (dots 25-25) | `(معانقة)` |
+| `U+06E9` | Sajdah (`۩`) | `_S` (dots 456-234) | `(سجدة)` |
+
+Note: LPMQ single-cell waqf/sajdah marks and Uthmani Alef variants (`U+0670`, `U+0671`) are implemented in `tables/quran-id-lpmq.utb`. Dedicated dot patterns for *harakat isybaiyyah* (standing fathah/kasrah/dammah) and *madd wajib/lazim* indicators are pending physical LPMQ Mushaf verification.
 
 ## Running Tests
 
@@ -134,7 +138,7 @@ pytest -v tests/test_converter.py
 
 ## Arabic Braille Reference (Huruf Hijaiyah & Harakat)
 
-Every `.brf` file encodes 6-dot Braille cells as 7-bit ASCII (`en-us-brf.dis` + `ar-ar-g1.utb`) for Orbit Reader 20. The tables below are generated directly from `BrailleConverter.translate_arabic()`.
+Every `.brf` file encodes 6-dot Braille cells as 7-bit ASCII (`en-us-brf.dis` + `quran-id-lpmq.utb`, which extends `ar-ar-g1.utb`) for Orbit Reader 20. The tables below are generated directly from `BrailleConverter.translate_arabic()`.
 
 ### 1. Huruf Hijaiyah (28 Letters + Variants)
 

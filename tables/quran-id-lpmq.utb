@@ -1,0 +1,22 @@
+# Custom Liblouis Table: Mushaf Standar Braille Indonesia (LPMQ Kemenag)
+# Reference: Jurnal Suhuf Vol. 6 No. 1 (2013) & Sejarah Penulisan Mushaf Standar Indonesia (LPMQ)
+# Inherits standard Arabic Grade 1 Braille
+
+include ar-ar-g1.utb
+
+# Single-Cell LPMQ Waqf Marks (Hijaiyah-based 6-dot patterns)
+sign \x06d8 134
+sign \x06d7 23456
+sign \x06da 245
+sign \x06d6 12346
+sign \x06d9 1236
+sign \x06db 25-25
+sign \x06e9 456-234
+
+# Uthmani Alef Variants
+letter \x0670 1
+letter \x0671 1
+
+# TODO (LPMQ Verification): Add dedicated dot patterns for:
+# - Harakat Isybaiyyah (standing fathah/kasrah/dammah)
+# - Madd Wajib & Madd Lazim indicator
