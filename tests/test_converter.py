@@ -204,3 +204,86 @@ def test_juz_30_extract_format_and_cli_end_to_end(tmp_path: Path) -> None:
     assert b"\r\n" in raw
     assert b"\n" not in raw.replace(b"\r\n", b"")
     validate_brf(raw.decode("ascii"), width=20)
+
+
+def test_waqf_marks_inline_vs_strip_all_seven_marks(converter: BrailleConverter) -> None:
+    sample = "ا\u06d6 ب\u06d7 ت\u06d8 ث\u06d9 ج\u06da ح\u06db خ\u06e9"
+    inline_brf = converter.translate_arabic(sample, waqf_mode="inline")
+    strip_brf = converter.translate_arabic(sample, waqf_mode="strip")
+
+    assert inline_brf != strip_brf
+    assert len(inline_brf) > len(strip_brf)
+    assert not HEX_ESCAPE_RE.search(inline_brf)
+    assert not HEX_ESCAPE_RE.search(strip_brf)
+    for ch in inline_brf + strip_brf:
+        assert 0x20 <= ord(ch) <= 0x5F, f"Invalid BRF byte {ch!r} (U+{ord(ch):04X})"
+
+    strip_converter = BrailleConverter(waqf_mode="strip")
+    assert strip_converter.translate_arabic(sample) == strip_brf
+    assert strip_converter.translate_arabic_batch([sample]) == [strip_brf]
+    assert converter.translate_arabic_batch([sample], waqf_mode="inline") == [inline_brf]
+
+    with pytest.raises(ValueError):
+        normalize_arabic_for_braille(sample, waqf_mode="invalid")
+    with pytest.raises(ValueError):
+        BrailleConverter(waqf_mode="invalid")
+
+
+def test_format_surah_with_waqf_marks_orbit_reader_20_compliance(
+    converter: BrailleConverter,
+) -> None:
+    surah_107 = fetch_surah(107, cache_dir=Path("data/raw"))
+    brf_inline = format_surah(surah_107, converter, mode="bilingual", width=20)
+    validate_brf(brf_inline, width=20)
+    assert not HEX_ESCAPE_RE.search(brf_inline)
+    assert b"\n" not in brf_inline.encode("ascii").replace(b"\r\n", b"")
+
+
+def test_cli_waqf_mode_inline_vs_strip(tmp_path: Path) -> None:
+    out_inline = tmp_path / "107_inline.brf"
+    out_strip = tmp_path / "107_strip.brf"
+
+    rc_inline = main(
+        [
+            "--surah",
+            "107",
+            "--mode",
+            "ar",
+            "--width",
+            "20",
+            "--waqf-mode",
+            "inline",
+            "--out",
+            str(out_inline),
+            "--cache-dir",
+            "data/raw",
+        ]
+    )
+    rc_strip = main(
+        [
+            "--surah",
+            "107",
+            "--mode",
+            "ar",
+            "--width",
+            "20",
+            "--waqf-mode",
+            "strip",
+            "--out",
+            str(out_strip),
+            "--cache-dir",
+            "data/raw",
+        ]
+    )
+
+    assert rc_inline == 0
+    assert rc_strip == 0
+
+    inline_text = out_inline.read_bytes().decode("ascii")
+    strip_text = out_strip.read_bytes().decode("ascii")
+    validate_brf(inline_text, width=20)
+    validate_brf(strip_text, width=20)
+    assert not HEX_ESCAPE_RE.search(inline_text)
+    assert not HEX_ESCAPE_RE.search(strip_text)
+    assert inline_text != strip_text
+    assert len(inline_text) > len(strip_text)

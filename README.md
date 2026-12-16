@@ -105,6 +105,27 @@ python -m src.main --surah 1 --mode ar --out output/sample/001_al_fatihah_ar.brf
 python -m src.main --surah 1 --mode id --out output/sample/001_al_fatihah_id.brf
 ```
 
+### Waqf & Sajdah Marks (`--waqf-mode {inline,strip}`)
+
+By default (`--waqf-mode inline`), Quranic waqf and sajdah marks are expanded into readable inline Arabic Braille markers before Uthmani cleanup so Orbit Reader 20 readers do not lose pause/sajdah cues. Pass `--waqf-mode strip` to omit them:
+
+```bash
+python -m src.main --surah 107 --mode bilingual --width 20 --waqf-mode inline --out output/sample/107_al_ma_un.brf
+python -m src.main --surah 107 --mode bilingual --width 20 --waqf-mode strip --out output/sample/107_al_ma_un_strip.brf
+```
+
+| Unicode | Mark | Inline Expansion |
+| :--- | :--- | :--- |
+| `U+06D6` | Waqf Shala (`ۖ`) | `(صلى)` |
+| `U+06D7` | Waqf Qala (`ۗ`) | `(قلى)` |
+| `U+06D8` | Waqf Lazim (`ۘ`) | `(م)` |
+| `U+06D9` | Waqf La (`ۙ`) | `(لا)` |
+| `U+06DA` | Waqf Jaiz (`ۚ`) | `(ج)` |
+| `U+06DB` | Waqf Mu'anaqah (`ۛ`) | `(معانقة)` |
+| `U+06E9` | Sajdah (`۩`) | `(سجدة)` |
+
+Note: Full LPMQ-standard custom Liblouis table support for dedicated single-cell waqf/tajwid symbols is planned for the next phase.
+
 ## Running Tests
 
 ```bash

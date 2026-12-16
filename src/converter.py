@@ -9,9 +9,22 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
+VALID_WAQF_MODES = ("inline", "strip")
+
 ARABIC_TABLES = "en-us-brf.dis,ar-ar-g1.utb"
 INDONESIAN_TABLES = "en-us-brf.dis,id-id-g1.ctb"
 INDONESIAN_FALLBACK_TABLES = "en-us-brf.dis,en-ueb-g1.ctb"
+
+_WAQF_INLINE_MAP = {
+    "\u06d6": " (صلى) ",
+    "\u06d7": " (قلى) ",
+    "\u06d8": " (م) ",
+    "\u06d9": " (لا) ",
+    "\u06da": " (ج) ",
+    "\u06db": " (معانقة) ",
+    "\u06e9": " (سجدة) ",
+}
+_WAQF_INLINE_TRANS = str.maketrans(_WAQF_INLINE_MAP)
 
 # Maps Uthmani/Kemenag codepoints missing from Liblouis ar-ar-g1.utb to their
 # canonical Arabic equivalents (or empty string for non-phonetic waqf/annotation marks).
@@ -34,7 +47,6 @@ _ARABIC_CHAR_MAP = str.maketrans(
         "\u06D5": "",  # Kemenag saktah/waqf ae mark
         "\u06DD": "",  # end of ayah
         "\u06DE": "",  # start of rub el hizb
-        "\u06E9": "",  # place of sajdah
         "\uFD3E": "",  # ornate left parenthesis
         "\uFD3F": "",  # ornate right parenthesis
         "\u200C": "",  # zero-width non-joiner
@@ -66,8 +78,15 @@ _INDONESIAN_PUNCT_MAP = str.maketrans(
 )
 
 
-def normalize_arabic_for_braille(text: str) -> str:
+def normalize_arabic_for_braille(text: str, waqf_mode: str = "inline") -> str:
+    if waqf_mode not in VALID_WAQF_MODES:
+        raise ValueError(
+            f"Invalid waqf_mode {waqf_mode!r}; expected one of {VALID_WAQF_MODES}"
+        )
     cleaned = text.translate(_ARABIC_CHAR_MAP)
+    if waqf_mode == "inline":
+        # Expand waqf/sajdah marks before _ARABIC_STRIP_RE removes U+06D6..U+06ED.
+        cleaned = cleaned.translate(_WAQF_INLINE_TRANS)
     cleaned = _ARABIC_STRIP_RE.sub("", cleaned)
     return _WHITESPACE_RE.sub(" ", cleaned).strip()
 
@@ -100,7 +119,13 @@ class BrailleConverter:
         self,
         liblouis_bin: str | Path | None = None,
         table_paths: list[Path] | None = None,
+        waqf_mode: str = "inline",
     ) -> None:
+        if waqf_mode not in VALID_WAQF_MODES:
+            raise ValueError(
+                f"Invalid waqf_mode {waqf_mode!r}; expected one of {VALID_WAQF_MODES}"
+            )
+        self.waqf_mode = waqf_mode
         self._tablepath = self._build_tablepath(table_paths)
         self._louis = self._try_import_louis()
         self._bin_path: str | None = None
@@ -274,15 +299,19 @@ class BrailleConverter:
                 idx += count
         return results
 
-    def translate_arabic(self, text: str) -> str:
-        normalized = normalize_arabic_for_braille(text)
+    def translate_arabic(self, text: str, waqf_mode: str | None = None) -> str:
+        mode = self.waqf_mode if waqf_mode is None else waqf_mode
+        normalized = normalize_arabic_for_braille(text, waqf_mode=mode)
         if not normalized:
             return ""
         brf = self._translate_raw(normalized, ARABIC_TABLES)
         return _validate_brf_ascii(brf, "arabic")
 
-    def translate_arabic_batch(self, texts: list[str]) -> list[str]:
-        normalized = [normalize_arabic_for_braille(text) for text in texts]
+    def translate_arabic_batch(
+        self, texts: list[str], waqf_mode: str | None = None
+    ) -> list[str]:
+        mode = self.waqf_mode if waqf_mode is None else waqf_mode
+        normalized = [normalize_arabic_for_braille(text, waqf_mode=mode) for text in texts]
         raw_outputs = self._translate_raw_batch(normalized, ARABIC_TABLES)
         return [_validate_brf_ascii(out, "arabic") for out in raw_outputs]
 

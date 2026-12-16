@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from src.converter import BrailleConverter
+from src.converter import VALID_WAQF_MODES, BrailleConverter
 from src.fetcher import fetch_surah, surah_filename
 from src.formatter import VALID_MODES, format_juz, format_surah
 from src.juz import extract_juz_slices, juz_filename
@@ -57,6 +57,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=VALID_MODES,
         default="bilingual",
         help="Output mode: bilingual (default), ar, or id.",
+    )
+    parser.add_argument(
+        "--waqf-mode",
+        choices=VALID_WAQF_MODES,
+        default="inline",
+        help="Quranic waqf/sajdah handling: inline readable markers (default) or strip.",
     )
     parser.add_argument(
         "--width",
@@ -119,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("--out can only be used with --surah or --juz")
             juz_numbers = list(range(1, 31))
 
-        converter = BrailleConverter()
+        converter = BrailleConverter(waqf_mode=args.waqf_mode)
         for juz_num in juz_numbers:
             slices = extract_juz_slices(
                 juz_num,
@@ -148,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--out can only be used with --surah or --juz")
         surah_numbers = list(range(1, 115))
 
-    converter = BrailleConverter()
+    converter = BrailleConverter(waqf_mode=args.waqf_mode)
     for number in surah_numbers:
         surah = fetch_surah(
             number,
